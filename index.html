@@ -112,7 +112,7 @@ document.getElementById('foot').textContent = 'ASCL 필드킷 ' + (a.v || '') + 
 function setOff(ok, txt){ document.getElementById('offDot').className = 'dot' + (ok ? ' on' : ''); document.getElementById('offTxt').textContent = txt; }
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').then(function(){ return navigator.serviceWorker.ready; })
-    .then(function(){ return caches.has('ascl-fieldkit-2'); })
+    .then(function(){ return caches.keys().then(function(ks){ return ks.some(function(k){ return k.indexOf('ascl-fieldkit-')===0; }); }); })
     .then(function(ok){ setOff(ok, ok ? '오프라인 사용 준비됨 (모든 도구 저장됨)' : '저장 중… 인터넷 연결 상태에서 잠시 기다려 주세요'); })
     .catch(function(){ setOff(false, '오프라인 저장을 지원하지 않는 환경입니다'); });
 } else setOff(false, '오프라인 저장을 지원하지 않는 브라우저입니다');

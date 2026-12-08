@@ -7,5 +7,5 @@ window.FK_VERSIONS = {
   tilt:  { v: 'v2', date: '2026.10.21', note: '측점 접기·완료(파랑)/확인 필요(빨강) 표시', author: '김도훈' },
   ndt:   { v: 'v8', date: '2026.10.21', note: '역계산에 등급 경계별 필요 R₀·Vd 참조 표시', author: '김도훈' },
   rebar: { v: 'v2', date: '2026.10.19', note: '작은보 배치·철근 기초·롤링마크', author: '김도훈' },
-  yajang:{ v: 'v0.1', date: '2026.12.08', note: '시험판 — 장원 양식 사진정리 내보내기', author: '김도훈' }
+  yajang:{ v: 'v0.3', date: '2026.12.08', note: '펜 필기·지우개, 야장 PDF, 백업 불러오기·팀원 합치기, 목록 편집', author: '김도훈' }
 };

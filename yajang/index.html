@@ -400,7 +400,7 @@ function draw(){
   const gl=(l,ax,col,dash)=>{if(ax==='x'){const x=l.pos*zoom;return `<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="${col}" stroke-width="1.3" stroke-dasharray="${dash}" opacity=".8"/><rect x="${x-19}" y="4" width="38" height="20" rx="10" fill="${col}"/><text x="${x}" y="18" font-size="12" fill="#fff" text-anchor="middle">${l.label}</text>`}
     const y=l.pos*zoom;return `<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="${col}" stroke-width="1.3" stroke-dasharray="${dash}" opacity=".8"/><rect x="4" y="${y-10}" width="38" height="20" rx="10" fill="${col}"/><text x="23" y="${y+4}" font-size="12" fill="#fff" text-anchor="middle">${l.label}</text>`};
   if(suggest){suggest.gx.forEach(l=>s+=gl(l,'x','#13a3a3','3 3'));suggest.gy.forEach(l=>s+=gl(l,'y','#13a3a3','3 3'))}
-  else{g.gx.forEach(l=>s+=gl(l,'x',gsel&&gsel.line===l?'#f08a00':'#e0458e','6 4'));g.gy.forEach(l=>s+=gl(l,'y',gsel&&gsel.line===l?'#f08a00':'#e0458e','6 4'))}
+  else{const sc=l=>gsel&&gsel.line===l?(gsel.long?'#d23c3c':'#f08a00'):'#e0458e';g.gx.forEach(l=>s+=gl(l,'x',sc(l),'6 4'));g.gy.forEach(l=>s+=gl(l,'y',sc(l),'6 4'))}
   if(gen&&gen.first!=null){const p=gen.first*zoom;s+=gen.axis==='x'?`<line x1="${p}" y1="0" x2="${p}" y2="${H}" stroke="#13a3a3" stroke-width="3"/>`:`<line x1="0" y1="${p}" x2="${W}" y2="${p}" stroke="#13a3a3" stroke-width="3"/>`}
   items.filter(it=>it.page===pageNo).forEach(it=>{
     const x=it.x*W,y=it.y*H;const col=it.exclude?'#888':it.kind==='view'?'#1d8a4e':'#d23c3c';
@@ -422,18 +422,22 @@ function nearLine(p){const g=pg();const ax=mode==='gridX'?'x':'y';const arr=ax==
   let best=null,bd=16;arr.forEach(l=>{const d=Math.abs(l.pos*zoom-v);if(d<bd){bd=d;best=l}});return best}
 viewer.addEventListener('pointerdown',e=>{
   if(!pdf||e.target.closest('#gridBar,#penBar'))return;
-  viewer.setPointerCapture(e.pointerId);
-  pts.set(e.pointerId,{x:e.clientX,y:e.clientY,type:e.pointerType});
+  try{viewer.setPointerCapture(e.pointerId)}catch(x){}
+  // 떼는 신호를 놓친 펜슬·마우스 기록 정리 (펜슬은 한 번에 하나만 닿음)
+  for(const [id,v] of pts){if(v.type!=='touch'||e.pointerType!=='touch'||Date.now()-v.t>4000)pts.delete(id)}
+  if(e.pointerType!=='touch'){pinch=null;drag=null}
+  pts.set(e.pointerId,{x:e.clientX,y:e.clientY,type:e.pointerType,t:Date.now()});
+  if(pts.size===2){if([...pts.values()].some(v=>v.type!=='touch')){pts.clear();pts.set(e.pointerId,{x:e.clientX,y:e.clientY,type:e.pointerType,t:Date.now()})}}
   if(pts.size===2){const [a,b]=[...pts.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z:zoom,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,px:pan.x,py:pan.y};drag=null;if(gdrag){clearTimeout(gdrag.timer);gdrag=null}draw();return}
   const marking=(P.input==='all')||e.pointerType!=='touch';
   drag={id:e.pointerId,marking,start:local(e),cur:local(e),sx:e.clientX,sy:e.clientY,px:pan.x,py:pan.y};
   if(marking&&mode==='pen'){const p=local(e);drag.stroke={c:pen.c,w:pen.w,p:[p.x/(baseW*zoom),p.y/(baseH*zoom),e.pressure||0.5]};return}
   if(marking&&mode==='erase'){drag.erased=[];eraseAt(local(e),drag);return}
-  if(marking&&isGrid()&&!gen&&!suggest){const l=nearLine(drag.start);if(l){gdrag={line:l,moved:false,timer:setTimeout(()=>{if(gdrag&&!gdrag.moved){const L=gdrag.line;gdrag=null;drag=null;openGridEdit(L)}},550)};gsel={line:l};draw()}}
+  if(marking&&isGrid()&&!gen&&!suggest){const l=nearLine(drag.start);if(l){gdrag={line:l,moved:false,long:false,timer:setTimeout(()=>{if(gdrag&&!gdrag.moved){gdrag.long=true;gsel={line:l,long:true};draw();hint('놓으면 이름 수정·삭제 창이 열립니다')}},550)};gsel={line:l};draw()}}
 });
 viewer.addEventListener('pointermove',e=>{
   if(!pts.has(e.pointerId))return;
-  pts.set(e.pointerId,{x:e.clientX,y:e.clientY,type:e.pointerType});
+  pts.set(e.pointerId,{x:e.clientX,y:e.clientY,type:e.pointerType,t:Date.now()});
   if(pinch&&pts.size===2){const [a,b]=[...pts.values()];const k=Math.hypot(a.x-b.x,a.y-b.y)/pinch.d;const r=viewer.getBoundingClientRect();
     const mx=(a.x+b.x)/2-r.left,my=(a.y+b.y)/2-r.top,cx=pinch.cx-r.left,cy=pinch.cy-r.top;
     $('#stage').style.transform=`translate(${mx-(cx-pinch.px)*k}px,${my-(cy-pinch.py)*k}px) scale(${k})`;pinch.k=k;pinch.mx=mx;pinch.my=my;return}
@@ -457,8 +461,9 @@ async function endPointer(e){
   const d=drag;drag=null;
   if(d.stroke){if(d.stroke.p.length>=6){const g=pg();(g.strokes=g.strokes||[]).push(d.stroke);pushUndo({page:pageNo,add:[d.stroke],del:[]})}draw();return}
   if(d.erased){if(d.erased.length)pushUndo({page:pageNo,add:[],del:d.erased});return}
-  if(gdrag){clearTimeout(gdrag.timer);const moved=gdrag.moved;gdrag=null;gsel=null;
-    if(moved){const ax=mode==='gridX'?'x':'y';relabel(pg()[ax==='x'?'gx':'gy'],ax);await save();draw();hint();return}
+  if(gdrag){clearTimeout(gdrag.timer);const G=gdrag;gdrag=null;gsel=null;
+    if(G.moved){await save();draw();hint();return}
+    if(G.long){resetPointers();draw();setTimeout(()=>openGridEdit(G.line),50);return}
     draw();return}
   if(!d.marking)return;
   const moved=Math.hypot(d.cur.x-d.start.x,d.cur.y-d.start.y);
@@ -470,7 +475,9 @@ async function endPointer(e){
   const dir=moved>=25?{dx:d.cur.x-d.start.x,dy:d.cur.y-d.start.y}:null;
   draw();newItem(nx,ny,dir);
 }
-viewer.addEventListener('pointerup',endPointer);viewer.addEventListener('pointercancel',endPointer);
+window.addEventListener('pointerup',endPointer,true);window.addEventListener('pointercancel',endPointer,true);
+viewer.addEventListener('lostpointercapture',e=>{setTimeout(()=>{if(pts.has(e.pointerId)&&Date.now()-pts.get(e.pointerId).t>300)endPointer(e)},350)});
+function resetPointers(){pts.clear();drag=null;pinch=null;if(gdrag){clearTimeout(gdrag.timer);gdrag=null}gsel=null}
 viewer.addEventListener('wheel',e=>{e.preventDefault();if(e.ctrlKey)zoomBy(e.deltaY<0?1.15:1/1.15,e);else{pan.x-=e.deltaX;pan.y-=e.deltaY;applyPan()}},{passive:false});
 function zoomBy(k,e){const r=viewer.getBoundingClientRect();const cx=e?e.clientX-r.left:r.width/2,cy=e?e.clientY-r.top:r.height/2;const nz=Math.max(0.5,Math.min(10,zoom*k)),kk=nz/zoom;pan.x=cx-(cx-pan.x)*kk;pan.y=cy-(cy-pan.y)*kk;zoom=nz;render(false)}
 
@@ -510,27 +517,32 @@ function snap(p,ax){ // 찍은 곳 근처에서 가장 진한 직선에 붙이�
   }catch(e){}
   return ax==='x'?p.x:p.y;
 }
-function relabel(arr,ax){ // 모두 같은 접두+번호 규칙이면 순서대로 다시 번호
-  const pre=arr.length?arr[0].label.replace(/\d+$/,''):(ax==='x'?'X':'Y');
-  if(!arr.every(l=>/\d+$/.test(l.label)&&l.label.replace(/\d+$/,'')===pre))return false;
-  const s=[...arr].sort((a,b)=>ax==='x'?a.pos-b.pos:b.pos-a.pos);   // X: 왼→오, Y: 아래→위
-  const start=Math.min(...arr.map(l=>natNum(l.label)).filter(n=>n>0),1);
-  s.forEach((l,i)=>l.label=pre+(start+i));return true;
+function nextLabel(ax){ // 지금까지 그린 선 다음 번호 (직접 지정한 값 우선)
+  const g=pg();const arr=ax==='x'?g.gx:g.gy;const key=ax==='x'?'nextX':'nextY';
+  if(g[key])return g[key];
+  if(!arr.length)return ax==='x'?'X1':'Y1';
+  const last=[...arr].sort((a,b)=>natNum(b.label)-natNum(a.label))[0];
+  return last.label.replace(/\d+$/,'')+(natNum(last.label)+1);
 }
+function bumpLabel(l){const m=String(l).match(/^(.*?)(\d+)$/);return m?m[1]+(+m[2]+1):l+'2'}
 function addGrid(p){
-  const g=pg();const ax=mode==='gridX'?'x':'y';const arr=ax==='x'?g.gx:g.gy;
+  const g=pg();const ax=mode==='gridX'?'x':'y';const arr=ax==='x'?g.gx:g.gy;const key=ax==='x'?'nextX':'nextY';
   const pos=snap(p,ax)/zoom;
-  const pre=arr.length?arr[0].label.replace(/\d+$/,''):(ax==='x'?'X':'Y');
-  const l={label:pre+(arr.length+1),pos};arr.push(l);
-  if(!relabel(arr,ax))l.label=pre+(Math.max(0,...arr.map(z=>natNum(z.label)))+1);
-  g.lastAdded=l;save();hint();
+  let label=nextLabel(ax);
+  // 이미 있는 선들 사이(또는 시작 쪽 바깥)에 찍으면 이름 확인
+  const forward=arr.length===0||(ax==='x'?arr.every(l=>l.pos<pos):arr.every(l=>l.pos>pos));
+  if(!forward&&!g[key]){resetPointers();const v=prompt('기존 선들 사이(또는 앞쪽)에 찍었습니다. 이 선의 이름을 입력하세요.',label);if(v===null){draw();return}label=cleanLabel(v)||label}
+  if(arr.some(l=>l.label===label)&&!confirm(`${label} 이(가) 이미 있습니다. 같은 이름으로 하나 더 만들까요?`)){draw();return}
+  const l={label,pos};arr.push(l);g[key]=g[key]?bumpLabel(label):'';g.lastAdded=l;save();hint();draw();
 }
+async function setNext(){const ax=mode==='gridX'?'x':'y';const key=ax==='x'?'nextX':'nextY';resetPointers();
+  const v=prompt('다음에 찍을 선의 이름 (이후 1씩 올라감)',nextLabel(ax));if(v===null)return;pg()[key]=cleanLabel(v);await save();hint()}
 let editLine=null;
-function openGridEdit(l){editLine=l;$('#gName').value=l.label;$('#mGrid').classList.add('show');draw()}
+function openGridEdit(l){resetPointers();editLine=l;$('#gName').value=l.label;$('#mGrid').classList.add('show');draw()}
 $('#gCancel').onclick=()=>{$('#mGrid').classList.remove('show');editLine=null;draw()};
 $('#gSave').onclick=async()=>{const v=cleanLabel($('#gName').value);if(v)editLine.label=v;await save();$('#mGrid').classList.remove('show');editLine=null;draw()};
 $('#gDel').onclick=async()=>{const g=pg();g.gx=g.gx.filter(l=>l!==editLine);g.gy=g.gy.filter(l=>l!==editLine);await save();$('#mGrid').classList.remove('show');editLine=null;draw();hint()};
-$('#gUndo').onclick=async()=>{const g=pg();const ax=mode==='gridX'?'gx':'gy';const l=g.lastAdded&&g[ax].includes(g.lastAdded)?g.lastAdded:g[ax][g[ax].length-1];if(!l)return;g[ax]=g[ax].filter(z=>z!==l);g.lastAdded=null;await save();draw();hint()};
+$('#gUndo').onclick=async()=>{resetPointers();const g=pg();const ax=mode==='gridX'?'gx':'gy';const key=mode==='gridX'?'nextX':'nextY';const l=g.lastAdded&&g[ax].includes(g.lastAdded)?g.lastAdded:g[ax][g[ax].length-1];if(!l)return;g[ax]=g[ax].filter(z=>z!==l);g.lastAdded=null;if(g[key])g[key]=l.label;await save();draw();hint()};
 $('#gCopy').onclick=async()=>{const g=pg();if(!g.gx.length&&!g.gy.length){alert('복사할 그리드가 없습니다.');return}
   const targets=[];for(let n=1;n<=pdf.numPages;n++)if(n!==pageNo)targets.push(n);
   const empty=targets.filter(n=>!pg(n).gx.length&&!pg(n).gy.length);
@@ -595,7 +607,7 @@ async function genTap(p){
 
 /* ---------- 항목 입력 ---------- */
 let cur=null,curBlob=null,causeTouched=false;
-function newItem(x,y,dir){
+function newItem(x,y,dir){resetPointers();
   if(!pg().floor){alert('먼저 이 페이지의 층을 지정해 주세요.');openFloor();return}
   const last=[...items].reverse().find(i=>i.page===pageNo&&i.kind==='defect');
   const lastAny=[...items].reverse().find(i=>i.page===pageNo);
@@ -606,7 +618,7 @@ function newItem(x,y,dir){
   curBlob=null;causeTouched=false;fillItem();$('#mItem').classList.add('show');
   setTimeout(()=>$('#iFile').click(),60);
 }
-async function openItem(it){cur={defects:[],sizes:{},member:'',...it,isNew:false};curBlob=null;causeTouched=!!it.cause;fillItem();
+async function openItem(it){resetPointers();cur={defects:[],sizes:{},member:'',...it,isNew:false};curBlob=null;causeTouched=!!it.cause;fillItem();
   const b=await photoGet(it.id);if(b)showPhoto(b);$('#mItem').classList.add('show')}
 function fillItem(){
   const d=cur.kind==='defect';
@@ -699,11 +711,11 @@ async function refreshSide(){
 function exportBadge(){const n=items.filter(i=>(i.updated||i.created)>(P.lastExport||0)).length;$('#bExport').innerHTML='내보내기'+(n?`<span class="badge">${n}</span>`:'')}
 $('#list').onclick=e=>{const el=e.target.closest('.item');if(!el)return;const it=items.find(i=>i.id===el.dataset.id);if(!it)return;if(it.page!==pageNo){goPage(it.page);setTimeout(()=>openItem(it),400)}else openItem(it)};
 $('#listTop').onclick=async e=>{const l=e.target.dataset.l;if(l===undefined)return;P.listAll=l==='1';await save();refreshSide()};
-function hint(){
+function hint(msg){
   const gb=$('#gridBar');gb.classList.toggle('show',!!pdf&&isGrid());$('#penBar').classList.toggle('show',!!pdf&&(mode==='pen'||mode==='erase'));if(mode==='pen'||mode==='erase')renderPenBar();
   if(!pdf){$('#hint').textContent='';return}
   const g=pg();const pen=P.input==='pen'?'펜슬로':'탭으로';
-  if(isGrid()&&!suggest){const ax=mode==='gridX'?'X':'Y';$('#gridBarTxt').textContent=`${ax} 그리드 ${ax==='X'?g.gx.length:g.gy.length}개`}
+  if(isGrid()&&!suggest){const ax=mode==='gridX'?'X':'Y';$('#gridBarTxt').innerHTML=`${ax} 그리드 ${ax==='X'?g.gx.length:g.gy.length}개 · 다음 <button class="chip sm on" id="gNext">${nextLabel(ax.toLowerCase())} ✎</button>`;$('#gNext').onclick=setNext}
   let m;
   if(gen)m=`<b>${gen.first==null?'첫 번째 선':'마지막 선'}</b>을 ${pen} 찍으세요. (가까운 선에 자동으로 붙습니다)`;
   else m={defect:`${pen} 결함 위치를 찍으세요. 찍은 채로 <b style="color:inherit">바라보는 방향으로 끌면</b> 방향이 기록됩니다. 손가락은 이동·확대.`,
@@ -712,11 +724,12 @@ function hint(){
     gridY:`Y 그리드(가로선)를 ${pen} 찍으세요. 번호는 아래에서 위로 Y1, Y2… 선을 끌면 이동, 길게 누르면 수정·삭제.`,
     pen:`${pen} 자유롭게 필기하세요 (균열 형상·메모). 손가락은 이동·확대.`,
     erase:`지우고 싶은 필기 위를 ${pen} 문지르면 획 단위로 지워집니다.`}[mode];
+  if(msg)m='<b style="color:var(--acc)">'+msg+'</b>';
   $('#hint').innerHTML=(g.floor?'':'<b>⚠ 층을 먼저 지정하세요.</b> ')+((mode==='defect'&&P.kind==='정밀'&&!g.gx.length&&!g.gy.length)?'<b>⚠ 그리드가 없어 열번호가 비어 있습니다.</b> ':'')+m;
 }
 
 /* ---------- 모드/페이지/줌 ---------- */
-$$('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;gen=null;suggest=null;showSuggestButtons(false);$$('[data-mode]').forEach(x=>x.classList.toggle('on',x===b));draw();hint()});
+$$('[data-mode]').forEach(b=>b.onclick=()=>{resetPointers();mode=b.dataset.mode;gen=null;suggest=null;showSuggestButtons(false);$$('[data-mode]').forEach(x=>x.classList.toggle('on',x===b));draw();hint()});
 function goPage(n){if(!pdf||n<1||n>pdf.numPages)return;pageNo=n;gen=null;suggest=null;showSuggestButtons(false);render(true)}
 $('#bPrev').onclick=()=>goPage(pageNo-1);$('#bNext').onclick=()=>goPage(pageNo+1);
 $('#bZin').onclick=()=>zoomBy(1.4);$('#bZout').onclick=()=>zoomBy(1/1.4);

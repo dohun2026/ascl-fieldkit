@@ -1,7 +1,7 @@
 {
   "name": "ASCL 필드킷",
   "short_name": "ASCL 필드킷",
-  "description": "기울기 조사 · 비파괴강도 · 철근 탐사 현장 도구 모음",
+  "description": "기울기 조사 · 비파괴강도 · 철근 탐사 · 현장 야장 도구 모음",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

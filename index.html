@@ -91,7 +91,7 @@ footer{text-align:center;font-size:11px;color:var(--sub);margin-top:18px}
 <main>
   <div class="off"><span class="dot" id="offDot"></span><span id="offTxt">오프라인 저장 확인 중…</span></div>
   <div id="tools"></div>
-  <div class="box"><b>처음 쓰는 분</b> — 이 화면을 인터넷 되는 곳에서 한 번 연 뒤, 크롬 메뉴 "앱 설치"(아이폰은 사파리 공유 → "홈 화면에 추가")로 설치하세요. 그 후로는 지하·피트처럼 통신이 안 되는 곳에서도 세 도구 모두 열립니다. 카카오톡에서 링크를 열었다면 오른쪽 위 메뉴에서 "다른 브라우저로 열기"를 먼저 눌러 주세요.</div>
+  <div class="box"><b>처음 쓰는 분</b> — 이 화면을 인터넷 되는 곳에서 한 번 연 뒤, 크롬 메뉴 "앱 설치"(아이폰은 사파리 공유 → "홈 화면에 추가")로 설치하세요. 그 후로는 지하·피트처럼 통신이 안 되는 곳에서도 모든 도구가 열립니다. 카카오톡에서 링크를 열었다면 오른쪽 위 메뉴에서 "다른 브라우저로 열기"를 먼저 눌러 주세요.</div>
   <footer id="foot"></footer>
 </main>
 <script>
@@ -99,7 +99,8 @@ var V = window.FK_VERSIONS || {};
 var TOOLS = [
   {id:'tilt',  href:'tilt/',  name:'기울기 조사',   desc:'데오도라이트 각도법 측정 · 현장별 저장 · 엑셀 2시트 · 카톡 공유'},
   {id:'ndt',   href:'ndt/',   name:'비파괴강도',    desc:'슈미트해머(일반·과기부·KALIS) · 초음파 직접/표면법 · 역계산'},
-  {id:'rebar', href:'rebar/', name:'철근 탐사',     desc:'철근 기초·롤링마크 · 최소/최대 철근 개수 · 용도별 부재 추정'}
+  {id:'rebar', href:'rebar/', name:'철근 탐사',     desc:'철근 기초·롤링마크 · 최소/최대 철근 개수 · 용도별 부재 추정'},
+  {id:'yajang', href:'yajang/', name:'현장 야장 (시험판)', desc:'도면에 결함 위치 표시 · 열번호 자동 · 앱 안 촬영 · 사진정리 폴더 내보내기'}
 ];
 document.getElementById('tools').innerHTML = TOOLS.map(function(t){
   var v = V[t.id] || {};
@@ -111,8 +112,8 @@ document.getElementById('foot').textContent = 'ASCL 필드킷 ' + (a.v || '') + 
 function setOff(ok, txt){ document.getElementById('offDot').className = 'dot' + (ok ? ' on' : ''); document.getElementById('offTxt').textContent = txt; }
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').then(function(){ return navigator.serviceWorker.ready; })
-    .then(function(){ return caches.has('ascl-fieldkit-1'); })
-    .then(function(ok){ setOff(ok, ok ? '오프라인 사용 준비됨 (세 도구 모두 저장됨)' : '저장 중… 인터넷 연결 상태에서 잠시 기다려 주세요'); })
+    .then(function(){ return caches.has('ascl-fieldkit-2'); })
+    .then(function(ok){ setOff(ok, ok ? '오프라인 사용 준비됨 (모든 도구 저장됨)' : '저장 중… 인터넷 연결 상태에서 잠시 기다려 주세요'); })
     .catch(function(){ setOff(false, '오프라인 저장을 지원하지 않는 환경입니다'); });
 } else setOff(false, '오프라인 저장을 지원하지 않는 브라우저입니다');
 </script>

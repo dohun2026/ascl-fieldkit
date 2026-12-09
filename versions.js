@@ -7,5 +7,5 @@ window.FK_VERSIONS = {
   tilt:  { v: 'v2', date: '2026.10.21', note: '측점 접기·완료(파랑)/확인 필요(빨강) 표시', author: '김도훈' },
   ndt:   { v: 'v8', date: '2026.10.21', note: '역계산에 등급 경계별 필요 R₀·Vd 참조 표시', author: '김도훈' },
   rebar: { v: 'v2', date: '2026.10.19', note: '작은보 배치·철근 기초·롤링마크', author: '김도훈' },
-  yajang:{ v: 'v0.4', date: '2026.12.08', note: '라벨 W-01 번호·겹침 방지, 작은 입력판, 그리드 핀·복사 선택·PDF 출력', author: '김도훈' }
+  yajang:{ v: 'v0.5', date: '2026.12.08', note: '야장 PDF 용지 기준 크기(A4·2.5mm), 망도식 타원 번호+지시 화살표', author: '김도훈' }
 };

@@ -57,6 +57,10 @@ textarea{width:100%;min-height:64px;padding:8px;border:1px solid var(--line);bor
 #kp .k{background:#fff;border:1px solid #d3d7de;border-radius:8px;padding:10px 0;font-size:18px;text-align:center;cursor:pointer;user-select:none;-webkit-user-select:none}
 #kp .k.f{background:#e3e7ee;font-size:14px}#kp .k.ok{background:var(--acc);color:#fff;font-size:14px}
 #kp .words{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px}
+#kp .kwords{max-height:40vh;overflow:auto;margin-bottom:6px}#kp .kwords .words{margin-bottom:4px}
+#kp .kg{font-size:11.5px;color:var(--sub);margin:4px 2px 3px;font-weight:600}
+.cg{display:flex;flex-wrap:wrap;gap:6px;align-items:center;width:100%;padding:3px 0;border-bottom:1px dashed #e3e6eb}.cg:last-child{border-bottom:0}
+.cgl{font-size:12px;color:var(--sub);font-weight:600;min-width:74px}
 #kp .w{background:#fff;border:1px solid #d3d7de;border-radius:14px;padding:6px 10px;font-size:14px;cursor:pointer;user-select:none;-webkit-user-select:none}
 #kp .w.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 #kp .w.rec{border-color:var(--acc);color:var(--acc)}
@@ -201,7 +205,7 @@ textarea{width:100%;min-height:64px;padding:8px;border:1px solid var(--line);bor
     <div class="row" id="sizeRow"><label class="l">크기 (mm) — x·× 입력하면 #로, EH·개 → EA 자동 보정</label><div id="iSizes"></div></div>
     <div class="row"><label class="l">부재 분류 (결함 하위 폴더 · 부재 고르면 자동)</label><div class="chips" id="iCat"></div></div>
     <div class="row two">
-      <div><label class="l">발생원인 (자동 제안)</label><input type="text" id="iCause" autocomplete="off"></div>
+      <div><label class="l" style="display:flex;align-items:center;gap:6px">발생원인 <span id="cState" style="font-weight:400"></span><span style="flex:1"></span><button type="button" class="chip sm" id="cEdit">✎ 수정</button><button type="button" class="chip sm" id="cAuto">↺ 자동</button></label><input type="text" id="iCause" autocomplete="off" placeholder="추천에서 고르거나 펜슬로 직접 쓰기"></div>
       <div><label class="l">진행여부</label><input type="text" id="iProg" value="×" autocomplete="off"></div>
     </div>
   </div>
@@ -291,9 +295,10 @@ textarea{width:100%;min-height:64px;padding:8px;border:1px solid var(--line);bor
 <!-- 내보내기 선택 -->
 <div class="modal" id="mExport"><div class="sheet">
   <h3>내보내기</h3>
+  <div class="row"><label class="l">결함 사진 번호 순서 (사진정리 zip · 야장 PDF에 함께 적용)</label><div class="chips" id="xOrd"></div><div id="xOrdNote" style="margin-top:6px;font-size:12.5px;color:var(--sub);line-height:1.5"></div></div>
   <button class="btn big" id="xZip"><b>사진정리 zip (사진첩 메이커용)</b><small>01.정리 폴더 · 결함목록_발생원인.csv · 백업(원본 도면·입력 내용 포함, 나중에 불러오기·팀원 합치기 가능)</small></button>
   <div class="row"><label class="l">야장 PDF 라벨</label><div class="chips" id="xLabel"></div></div>
-  <div class="row two"><div><label class="l">출력 용지 (도면 방향에 맞춰 가로·세로 자동)</label><div class="chips" id="xPaper"></div></div><div><label class="l">글씨 크기 (출력 용지 기준)</label><div class="chips" id="xFont"></div></div></div>
+  <div class="row two"><div><label class="l">출력 용지 (도면 방향에 맞춰 가로·세로 자동)</label><div class="chips" id="xPaper"></div></div><div><label class="l">라벨 글씨 높이 (인쇄했을 때)</label><div class="chips" id="xFont"></div></div></div>
   <label class="btn big" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="xGrid"> 야장 PDF에 그리드(열번호) 함께 출력</label>
   <button class="btn big" id="xPdf"><b>야장 PDF (도면 + 필기 + 결함 마커)</b><small>굿노트 야장처럼 보관·공유용. 마커 옆에 사진번호·결함내용 표시</small></button>
   <div class="actions"><span></span><button class="btn" id="xCancel">닫기</button></div>
@@ -316,7 +321,7 @@ textarea{width:100%;min-height:64px;padding:8px;border:1px solid var(--line);bor
   <div class="row"><label class="l">백업 · 팀원 자료 합치기 (내보낸 zip 파일)</label>
     <div class="chips"><button class="chip" id="sImport">백업 zip 불러오기 (새로 열기)</button><button class="chip" id="sMerge">팀원 zip 합치기 (같은 도면)</button></div>
     <input type="file" id="fZip" accept=".zip,application/zip" multiple hidden></div>
-  <div class="row"><label class="l">부재 버튼 목록 (쉼표 구분 · 회사 용어로 수정 가능)</label><textarea id="lMembers"></textarea></div>
+  <div class="row"><label class="l">부재 버튼 목록 (쉼표 구분 · 회사 용어로 수정 가능 · 묶음은 자동, 새 단어는 '직접 추가' 묶음)</label><textarea id="lMembers"></textarea></div>
   <div class="row"><label class="l">결함 버튼 목록</label><textarea id="lDefects"></textarea></div>
   <div class="row"><label class="l">발생원인 버튼 목록</label><textarea id="lCauses"></textarea></div>
   <div class="row"><label class="l">실명 단어장 (입력판 버튼 · 오타 보정에 사용)</label><textarea id="lRooms"></textarea>
@@ -363,6 +368,30 @@ let CAUSES=CAUSES0;
 let MEMBERS=MEMBERS0,DEFECTS=DEFECTS0,ROOMS=ROOMS0;
 function loadLists(){try{const L=JSON.parse(localStorage.getItem('yajang-lists')||'{}');MEMBERS=L.members||MEMBERS0;DEFECTS=L.defects||DEFECTS0;ROOMS=L.rooms||ROOMS0;CAUSES=L.causes||CAUSES0}catch(e){}}
 loadLists();
+/* 버튼 묶음 (설정에서 새로 넣은 단어는 '직접 추가' 묶음으로) */
+const GROUPS={
+  member:[['구조부재',['기둥','보','슬래브','천장슬래브','벽체','계단','강구조 부재']],
+          ['비구조부재',['벽체마감재','천장마감재','바닥마감재','기둥마감재','바닥']],
+          ['기타부재',['파라펫','처마','안전난간','캣워크','배관']]],
+  defect:[['균열·손상',['균열','박리','박락','파손','철근노출','재료분리','들뜸']],
+          ['누수·오염',['누수흔적','백화','오염','물고임']],
+          ['강재',['녹발생','부식']],
+          ['설치·기타',['이격','고정불량','관통']]],
+  cause:[['재료·시공',['건조수축','피복두께 불량','다짐불량','시공불량','설비시공']],
+         ['누수·배수',['균열부 누수','상부누수','설비누수','배수불량']],
+         ['노후·환경',['노후','외기']],
+         ['사용',['사용중 파손']]],
+  room:[['공용·이동',['계단실','계단참','공실','로비','방풍실','복도','엘리베이터홀','전실','출입구','현관']],
+        ['사무·교육',['강당','강의실','경비실','관리사무실','교실','다목적실','사무실','회의실']],
+        ['생활·편의',['락커룸','샤워실','생활관','세탁실','숙소','식당','주방','카페테리아','탈의실','화장실','휴게실']],
+        ['체육',['다목적체육관','수영장','체력단련실']],
+        ['설비·기계',['공조실','기계실','물탱크실','발전기실','방재실','보일러실','저수조','전기실','천장내부','통신실','펌프실']],
+        ['주차·수납',['주차장','장비반입구','창고','청소용품실','쓰레기장']],
+        ['외부',['정면','배면','좌측면','우측면','외벽','드라이에어리어','테라스','캐노피']],
+        ['지붕',['지붕','옥상','옥탑']]]};
+function grouped(list,kind){const used=new Set(),out=[];
+  GROUPS[kind].forEach(([g,arr])=>{const xs=arr.filter(x=>list.includes(x));xs.forEach(x=>used.add(x));if(xs.length)out.push([g,xs])});
+  const rest=list.filter(x=>!used.has(x)).sort((a,b)=>a.localeCompare(b,'ko'));if(rest.length)out.push(['직접 추가',rest]);return out}
 const catOf=m=>/슬래브/.test(m)?'S':/마감재/.test(m)?'E':m==='보'?'G':m==='기둥'?'C':m==='벽체'?'W':'E';
 
 /* ---------- IndexedDB ---------- */
@@ -512,6 +541,14 @@ function causeOne(c,outdoor){
   if(/녹|부식|박락|박리|들뜸|도막|오염/.test(c))return outdoor?'노후, 외기':'노후';
   return '';
 }
+const CAUSE_REC={균열:['건조수축','균열부 누수','시공불량','피복두께 불량'],누수:['상부누수','균열부 누수','설비누수','배수불량'],백화:['균열부 누수','상부누수'],철근노출:['피복두께 불량','노후'],
+  재료분리:['다짐불량','시공불량'],박락:['노후','외기','피복두께 불량'],박리:['노후','외기','시공불량'],들뜸:['노후','시공불량','외기'],파손:['사용중 파손','노후'],녹:['노후','외기'],부식:['노후','외기'],
+  물고임:['배수불량'],관통:['설비시공'],오염:['노후','외기','상부누수'],이격:['시공불량','노후'],고정불량:['시공불량','노후','설비시공']};
+function recCauses(){if(!cur)return [];const txt=[...(cur.defects||[]),cur.content||''].join(' ');const out=[];
+  suggestCause(cur.content,cur.defects,$('#iRoom').value,pg(cur.page).floor).split(', ').forEach(x=>{if(x&&!out.includes(x))out.push(x)});
+  Object.entries(CAUSE_REC).forEach(([k,arr])=>{if(txt.includes(k))arr.forEach(x=>{if(!out.includes(x))out.push(x)})});
+  return out.filter(x=>CAUSES.includes(x))}
+function causeState(){const el=$('#cState');if(el)el.innerHTML=causeTouched?'<span style="color:var(--acc)">(직접 수정)</span>':'<span style="color:var(--sub)">(자동)</span>'}
 function suggestCause(content,defects,room,floor){
   const outdoor=/외부|파라펫|옥상|지붕|외벽|정면|배면|측면/.test((room||'')+' '+(floor||'')+' '+(content||''));
   const ds=(defects&&defects.length)?defects:[content||''];
@@ -894,7 +931,7 @@ function fillItem(){
   $('#iTitle').textContent=(d?'결함':'전경')+' 입력'+(cur.isNew?'':' (수정)');
   $('#defectFields').style.display=d?'':'none';$('#viewFields').style.display=d?'none':'';
   $('#iRoom').value=cur.room;$('#iRef').value=cur.ref||'';$('#iContent').value=cur.content;
-  $('#iCause').value=cur.cause;$('#iProg').value=cur.prog;$('#iExtra').value=cur.extra;$('#iExclude').checked=cur.exclude;
+  $('#iCause').value=cur.cause;causeState();$('#iProg').value=cur.prog;$('#iExtra').value=cur.extra;$('#iExclude').checked=cur.exclude;
   $('#iPhoto').style.display='none';$('#iDel').style.display=cur.isNew?'none':'';$('#iDup').style.display=cur.isNew?'none':'';
   $('#refRow').style.display=P.kind==='정기'?'none':'';$('#iCat').closest('.row').style.display=P.kind==='정기'?'none':'';$('#sizeRow').style.display=P.kind==='정기'?'none':'';
   $('#nRoom').style.visibility='hidden';$('#nContent').style.visibility='hidden';
@@ -904,8 +941,8 @@ function fillItem(){
   $('#roomList').innerHTML=[...new Set(items.map(i=>i.room).filter(Boolean))].map(r=>`<option value="${r}">`).join('');
 }
 function renderChips(){
-  $('#iMember').innerHTML=MEMBERS.map(m=>`<button class="chip sm ${cur.member===m?'on':''}" data-m="${m}">${m}</button>`).join('');
-  $('#iDefects').innerHTML=DEFECTS.map(x=>{const i=cur.defects.indexOf(x);return `<button class="chip sm ${i>=0?'on':''}" data-d="${x}">${i>=0?(i+1)+'. ':''}${x}</button>`}).join('');
+  $('#iMember').innerHTML=grouped(MEMBERS,'member').map(([g,xs])=>`<div class="cg"><span class="cgl">${g}</span>${xs.map(m=>`<button class="chip sm ${cur.member===m?'on':''}" data-m="${m}">${m}</button>`).join('')}</div>`).join('');
+  $('#iDefects').innerHTML=grouped(DEFECTS,'defect').map(([g,xs])=>`<div class="cg"><span class="cgl">${g}</span>${xs.map(x=>{const i=cur.defects.indexOf(x);return `<button class="chip sm ${i>=0?'on':''}" data-d="${x}">${i>=0?(i+1)+'. ':''}${x}</button>`}).join('')}</div>`).join('');
   $('#iCat').innerHTML=CATS.map(([k,n])=>`<button class="chip sm ${cur.cat===k?'on':''}" data-k="${k}">${k} ${n}</button>`).join('');
 }
 /* ---------- 작은 입력판 (손글씨와 같이 사용) ---------- */
@@ -923,10 +960,11 @@ function renderKp(){
   let h=head;
   if(kpKind==='size')h+=`<div class="keys">${['7','8','9'].map(x=>K(x)).join('')}${K('⌫','f')}${['4','5','6'].map(x=>K(x)).join('')}${K('#','f','×')}${['1','2','3'].map(x=>K(x)).join('')}${K(', ','f',',')}${K('0')}${K('.')}${K('EA','f')}${K('OK','ok','완료')}</div>`;
   else if(kpKind==='ref')h+=`<div class="keys">${K('X','f')}${K('Y','f')}${K('~','f')}${K('@','f','@ (/)')}${['7','8','9'].map(x=>K(x)).join('')}${K('⌫','f')}${['4','5','6'].map(x=>K(x)).join('')}${K("'",'f')}${['1','2','3'].map(x=>K(x)).join('')}${K('CLR','f','지움')}${K('0')}${K('OK','ok','완료')}</div>`;
-  else if(kpKind==='room'){const rec=recentRooms();const words=[...rec,...ROOMS.filter(r=>!rec.includes(r))];
-    h+=`<div class="words">${words.map(w=>`<span class="w ${rec.includes(w)?'rec':''}" data-w="${w.replace(/"/g,'&quot;')}">${w}</span>`).join('')}</div><div class="keys">${['-1','-2','-3','-4'].map(x=>K(x,'f')).join('')}${K('(남)','f')}${K('(여)','f')}${K('⌫','f')}${K('OK','ok','완료')}</div>`}
-  else if(kpKind==='cause'){const cv=(kpTarget.value||'').split(/\s*,\s*/);
-    h+=`<div class="words">${CAUSES.map(w=>`<span class="w ${cv.includes(w)?'on':''}" data-c="${w}">${w}</span>`).join('')}</div><div class="keys">${K('CLR','f','지움')}${K('⌫','f')}<span></span>${K('OK','ok','완료')}</div>`}
+  else if(kpKind==='room'){const rec=recentRooms();const W=w=>`<span class="w ${rec.includes(w)?'rec':''}" data-w="${w.replace(/"/g,'&quot;')}">${w}</span>`;
+    h+=`<div class="kwords">${rec.length?`<div class="kg">이 층에서 쓴 이름</div><div class="words">${rec.map(W).join('')}</div>`:''}${grouped(ROOMS,'room').map(([g,xs])=>`<div class="kg">${g}</div><div class="words">${xs.map(W).join('')}</div>`).join('')}</div><div class="keys">${['-1','-2','-3','-4'].map(x=>K(x,'f')).join('')}${K('(남)','f')}${K('(여)','f')}${K('⌫','f')}${K('OK','ok','완료')}</div>`}
+  else if(kpKind==='cause'){const cv=(kpTarget.value||'').split(/\s*,\s*/);const rec=recCauses();
+    const C=w=>`<span class="w ${cv.includes(w)?'on':rec.includes(w)?'rec':''}" data-c="${w}">${w}</span>`;
+    h+=`<div class="kwords">${rec.length?`<div class="kg">추천 (고른 결함 기준)</div><div class="words">${rec.map(C).join('')}</div>`:''}${grouped(CAUSES.filter(c=>!rec.includes(c)),'cause').map(([g,xs])=>`<div class="kg">${rec.length?'그 밖의 원인 · ':''}${g}</div><div class="words">${xs.map(C).join('')}</div>`).join('')}</div><div class="keys">${K('CLR','f','지움')}${K('⌫','f')}<span></span>${K('OK','ok','완료')}</div>`}
   kp.innerHTML=h;
 }
 function kpInsert(t){const i=kpTarget;if(!i)return;let a=i.selectionStart,b=i.selectionEnd;if(a==null||document.activeElement!==i){a=b=i.value.length}
@@ -951,14 +989,16 @@ function renderSizes(){
     inp.addEventListener('change',()=>{const v=normSize(inp.value);inp.value=v;cur.sizes[inp.dataset.s]=v;preview()});kpBind(inp,'size')});
 }
 function composeContent(){if(cur.contentManual)return;const c=[cur.member,cur.defects.join(' 및 ')].filter(Boolean).join(' ');$('#iContent').value=c;cur.content=c}
-function autoCause(){if(!causeTouched)$('#iCause').value=suggestCause(cur.content,cur.defects,$('#iRoom').value,pg(cur.page).floor)}
+function autoCause(){if(!causeTouched)$('#iCause').value=suggestCause(cur.content,cur.defects,$('#iRoom').value,pg(cur.page).floor);causeState();if(kpKind==='cause'&&kp.classList.contains('show'))renderKp()}
+$('#cEdit').onclick=e=>{e.preventDefault();const i=$('#iCause');causeTouched=true;i.value='';causeState();preview();kpShow(i,'cause')};
+$('#cAuto').onclick=e=>{e.preventDefault();causeTouched=false;autoCause();preview()};
 $('#iMember').onclick=e=>{const m=e.target.dataset.m;if(!m)return;cur.member=m;if(cur.member)cur.cat=catOf(cur.member);renderChips();composeContent();autoCause();preview()};
 $('#iDefects').onclick=e=>{const x=e.target.dataset.d;if(!x)return;const i=cur.defects.indexOf(x);
   if(i>=0){cur.defects.splice(i,1);delete cur.sizes[x]}else{if(!cur.defects.length&&cur.sizes._){cur.sizes[x]=cur.sizes._;delete cur.sizes._}cur.defects.push(x)}
   renderChips();renderSizes();composeContent();autoCause();preview()};
 $('#iCat').onclick=e=>{const k=e.target.dataset.k;if(!k)return;cur.cat=k;renderChips();preview()};
 $('#iContent').addEventListener('input',()=>{cur.contentManual=true;cur.content=$('#iContent').value;autoCause();preview()});
-$('#iCause').addEventListener('input',()=>{causeTouched=true;preview()});
+$('#iCause').addEventListener('input',()=>{causeTouched=true;causeState();preview()});
 ['#iRoom','#iRef','#iExtra','#iProg'].forEach(s=>$(s).addEventListener('input',()=>{if(s==='#iRoom')autoCause();preview()}));
 $('#iExclude').onchange=preview;
 function noteFix(el,noteEl,res,original){
@@ -1190,7 +1230,11 @@ async function deleteInsp(id){for(const it of (await itemsRaw()).filter(i=>i.ins
 function floorKey(f){const n=natNum((f.match(/\d+/)||['0'])[0]);
   if(/외부/.test(f))return [5,0];if(/지붕/.test(f))return [0,0];if(/옥탑/.test(f))return [1,-n];if(/지하|PIT/i.test(f))return [3,/PIT/i.test(f)?99:n];if(/지상|^\d+층/.test(f))return [2,-n];return [4,0]}
 const pad=n=>String(n).padStart(2,'0');
-$('#bExport').onclick=()=>{if(!pdf){alert('도면을 먼저 여세요.');return}$('#xGrid').checked=!!UI.gridOut;uiGroup($('#xPaper'),[['A4','A4'],['A3','A3']],'paper');uiGroup($('#xFont'),[['2','2.0mm'],['2.5','2.5mm'],['3','3.0mm']],'fontMm');uiGroup($('#xLabel'),LABEL_MODES.map(([v,t])=>[v,t==='끔'?'라벨 없음':t]),'label');$('#mExport').classList.add('show')};
+const ORD_OPTS=[['name','파일명 순 (실명 가나다)'],['grid','열번호 순 (X→Y)'],['manual','직접 지정 (찍은 순 + ▲▼)']];
+function ordNote(){const m=P.orderMode||'name';$('#xOrdNote').innerHTML=m==='name'?'같은 층(정밀은 같은 부재) 안에서 실명 → 열번호 → 결함 순으로 번호가 매겨집니다.'
+  :(m==='grid'?'도면 위치(X번호 → Y번호) 순으로 번호가 매겨집니다.':'찍은 순서로 시작하고, 오른쪽 목록의 ▲▼로 바꾼 순서를 따릅니다.')+' <b style="color:var(--red)">사진첩 메이커가 파일명 순으로 정렬하면 사진첩 순서는 다를 수 있습니다</b> (zip 안의 파일 날짜는 이 순서대로 맞춰 둡니다).'}
+$('#bExport').onclick=()=>{if(!pdf){alert('도면을 먼저 여세요.');return}
+  const xo=$('#xOrd');chipGroup(xo,ORD_OPTS,'orderMode');const oc=xo.onclick;xo.onclick=async e=>{await oc(e);ordNote()};ordNote();$('#xGrid').checked=!!UI.gridOut;uiGroup($('#xPaper'),[['A4','A4'],['A3','A3']],'paper');uiGroup($('#xFont'),[['2','2.0mm'],['2.5','2.5mm (A4 추천)'],['3','3.0mm (A3 추천)']],'fontMm');uiGroup($('#xLabel'),LABEL_MODES.map(([v,t])=>[v,t==='끔'?'라벨 없음':t]),'label');$('#mExport').classList.add('show')};
 $('#xCancel').onclick=()=>$('#mExport').classList.remove('show');
 $('#xGrid').onchange=()=>{UI.gridOut=$('#xGrid').checked;saveUI()};
 $('#xPdf').onclick=()=>{$('#mExport').classList.remove('show');exportPdf()};

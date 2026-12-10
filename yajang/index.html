@@ -28,6 +28,10 @@ header .title{font-weight:700;margin-right:4px}
 .sep{width:1px;height:26px;background:var(--line);margin:0 2px}
 main{display:grid;grid-template-columns:1fr 340px;min-height:0}
 #viewer{position:relative;overflow:hidden;background:#8a8f98;touch-action:none}
+/* 길게 누를 때 iOS 글자 선택(파란 화면)·복사/찾아보기 메뉴·이미지 저장 메뉴 막기 */
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+#viewer,#viewer *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important;-webkit-tap-highlight-color:transparent}
 #stage{position:absolute;left:0;top:0;transform-origin:0 0}
 #stage canvas{display:block;background:#fff}
 #overlay{position:absolute;left:0;top:0}
@@ -36,6 +40,7 @@ main{display:grid;grid-template-columns:1fr 340px;min-height:0}
 header::-webkit-scrollbar{display:none}
 .toolbar{position:absolute;left:10px;right:10px;bottom:10px;display:none;gap:6px;flex-wrap:wrap;align-items:center;background:rgba(255,255,255,.96);border-radius:12px;padding:8px 10px;box-shadow:0 2px 10px rgba(0,0,0,.2);font-size:14px}
 .toolbar.show{display:flex}
+.lsInfo{display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap}.lsInfo:empty{display:none}
 .sw{width:30px;height:30px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px #bbb;display:inline-block;vertical-align:middle;margin:0 2px;cursor:pointer}
 .sw.on{box-shadow:0 0 0 3px var(--acc)}
 #listTop{padding:6px 10px;border-bottom:1px solid var(--line);display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--sub)}
@@ -148,7 +153,8 @@ textarea{width:100%;min-height:64px;padding:8px;border:1px solid var(--line);bor
     <div id="pins"></div>
     <div id="penBar" class="toolbar">
       <span id="penColors"></span><span class="sep"></span><span id="penWidths"></span><span class="sep"></span>
-      <button class="btn" id="pUndo">↶ 실행취소</button><button class="btn" id="pRedo">↷ 다시</button>
+      <button class="btn" id="pUndo">↶ 실행취소</button><button class="btn" id="pRedo">↷ 다시</button><span class="sep"></span>
+      <button class="btn" id="pSwap">⇄ 지우개</button><button class="btn" id="pLasso">◌ 올가미</button><span class="lsInfo" id="pLs"></span>
     </div>
     <div id="gridBar">
       <span id="gridBarTxt"></span>
@@ -156,6 +162,7 @@ textarea{width:100%;min-height:64px;padding:8px;border:1px solid var(--line);bor
       <button class="btn" id="gGen">2번 탭 + 치수로 만들기</button>
       <button class="btn" id="gUndo">마지막 선 취소</button>
       <button class="btn" id="gCopy">다른 페이지로 복사</button>
+      <span class="sep"></span><button class="btn" id="gLasso">◌ 올가미</button><span class="lsInfo" id="gLs"></span>
     </div>
   </div>
   <aside id="side">
@@ -375,6 +382,7 @@ const photoGet=id=>tx('photos','readonly',s=>s.get(id)), photoPut=(id,b)=>tx('ph
 /* ---------- state ---------- */
 let P=null, pdf=null, pdfBlob=null, pageNo=1, zoom=1, baseW=0, baseH=0;
 let items=[], mode='defect';
+let lassoOn=false,lsel=null;   // 올가미: lsel={target:'ink'|'grid',axis,items,from}
 const thumbs={};
 function defaultProject(){return {orderMode:'name',name:'',kind:'정밀',co:'장원',dev:'A',counter:0,order:'view',input:'pen',photoMax:2400,lastExport:0,pages:{}}}
 function pg(n=pageNo){if(!P.pages[n])P.pages[n]={floor:'',dong:'',gx:[],gy:[]};return P.pages[n]}
@@ -571,12 +579,13 @@ function layoutLabels(list,fs,r,measure,opt={}){
 function itemLabel(it){if(it.kind==='view')return (it.room||'')+' 전경';const t=(it.defects&&it.defects.length?it.defects.join('·'):(it.content||''));return [t,normSize(it.size)].filter(Boolean).join(' ')}
 function draw(){
   const ov=$('#overlay');const W=baseW*zoom,H=baseH*zoom;const g=pg();let s='';
+  if(lsel&&lsel.target==='ink')lsel.items.forEach(st=>{s+=`<path d="${strokePath(st,W,H)}" fill="none" stroke="#1f5fbf" stroke-opacity=".28" stroke-width="${strokeW(st,zoom*baseW/800)+6}" stroke-linecap="round" stroke-linejoin="round"/>`});
   (g.strokes||[]).forEach(st=>{s+=`<path d="${strokePath(st,W,H)}" fill="none" stroke="${st.c}" stroke-width="${strokeW(st,zoom*baseW/800)}" stroke-linecap="round" stroke-linejoin="round" opacity="${st.hl?0.35:1}"/>`});
   s+='<path id="live" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
   const pinOn=UI.pin==='edge';const gl=(l,ax,col,dash)=>{if(ax==='x'){const x=l.pos*W;if(pinOn)return `<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="${col}" stroke-width="1.3" stroke-dasharray="${dash}" opacity=".8"/>`;return `<line x1="${x}" y1="0" x2="${x}" y2="${H}" stroke="${col}" stroke-width="1.3" stroke-dasharray="${dash}" opacity=".8"/><rect x="${x-19}" y="4" width="38" height="20" rx="10" fill="${col}"/><text x="${x}" y="18" font-size="12" fill="#fff" text-anchor="middle">${l.label}</text>`}
     const y=l.pos*H;if(pinOn)return `<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="${col}" stroke-width="1.3" stroke-dasharray="${dash}" opacity=".8"/>`;return `<line x1="0" y1="${y}" x2="${W}" y2="${y}" stroke="${col}" stroke-width="1.3" stroke-dasharray="${dash}" opacity=".8"/><rect x="4" y="${y-10}" width="38" height="20" rx="10" fill="${col}"/><text x="23" y="${y+4}" font-size="12" fill="#fff" text-anchor="middle">${l.label}</text>`};
   if(suggest){suggest.gx.forEach(l=>s+=gl(l,'x','#13a3a3','3 3'));suggest.gy.forEach(l=>s+=gl(l,'y','#13a3a3','3 3'))}
-  else{const sc=l=>gsel&&gsel.line===l?(gsel.long?'#d23c3c':'#f08a00'):'#e0458e';g.gx.forEach(l=>s+=gl(l,'x',sc(l),'6 4'));g.gy.forEach(l=>s+=gl(l,'y',sc(l),'6 4'))}
+  else{const sc=l=>lsel&&lsel.target==='grid'&&lsel.items.includes(l)?'#1f5fbf':gsel&&gsel.line===l?(gsel.long?'#d23c3c':'#f08a00'):'#e0458e';g.gx.forEach(l=>s+=gl(l,'x',sc(l),'6 4'));g.gy.forEach(l=>s+=gl(l,'y',sc(l),'6 4'))}
   if(gen&&gen.first!=null){const p=gen.first*(gen.axis==='x'?W:H);s+=gen.axis==='x'?`<line x1="${p}" y1="0" x2="${p}" y2="${H}" stroke="#13a3a3" stroke-width="3"/>`:`<line x1="0" y1="${p}" x2="${W}" y2="${p}" stroke="#13a3a3" stroke-width="3"/>`}
   if(UI.showPrev!==false)prevItems.filter(pv=>pv.page===pageNo).forEach(pv=>{const st=prevState(pv);if(st==='done')return;
     const x=pv.x*W,y=pv.y*H;
@@ -597,6 +606,8 @@ function draw(){
       const L=Math.hypot(o.x-ex,o.y-ey);if(L>11){const ux=(o.x-ex)/L,uy=(o.y-ey)/L,tx=o.x-ux*10,ty=o.y-uy*10;s+=`<line x1="${ex}" y1="${ey}" x2="${tx}" y2="${ty}" stroke="${o.col}" stroke-width="1.2"/>`}
       s+=ell?`<ellipse cx="${cx}" cy="${cy}" rx="${b.w/2}" ry="${b.h/2}" fill="#fff" stroke="${o.col}" stroke-width="1.2"/>`:`<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="4" fill="#fff" fill-opacity=".92" stroke="${o.col}" stroke-width="1"/>`;
       s+=`<text x="${cx}" y="${cy+fs*0.36}" font-size="${fs}" font-weight="600" fill="${o.col}" text-anchor="middle">${o.t.replace(/</g,'&lt;')}</text>`})}
+  if(lsel&&lsel.target==='ink'){const b=inkBox(lsel.items,W,H);if(b)s+=`<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="#1f5fbf" fill-opacity=".06" stroke="#1f5fbf" stroke-width="1.5" stroke-dasharray="6 4"/>`}
+  if(drag&&drag.lpath&&drag.lpath.length>1)s+=`<polyline points="${drag.lpath.map(q=>q.x.toFixed(1)+','+q.y.toFixed(1)).join(' ')}" fill="#1f5fbf" fill-opacity=".05" stroke="#1f5fbf" stroke-width="1.5" stroke-dasharray="5 4"/>`;
   if(drag&&drag.marking&&(mode==='defect'||mode==='view')){const a=drag.start,b=drag.cur;s+=`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#1f5fbf" stroke-width="3"/><circle cx="${a.x}" cy="${a.y}" r="8" fill="#1f5fbf"/>`}
   ov.innerHTML=s;drawPins();
 }
@@ -619,6 +630,7 @@ viewer.addEventListener('pointerdown',e=>{
   if(pts.size===2){const [a,b]=[...pts.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z:zoom,cx:(a.x+b.x)/2,cy:(a.y+b.y)/2,px:pan.x,py:pan.y};drag=null;if(gdrag){clearTimeout(gdrag.timer);gdrag=null}draw();return}
   const marking=(P.input==='all')||e.pointerType!=='touch';
   drag={id:e.pointerId,marking,start:local(e),cur:local(e),sx:e.clientX,sy:e.clientY,px:pan.x,py:pan.y};
+  if(marking&&lassoOn&&lassoMode()){const p=local(e);if(lsel&&inSel(p))startLMove(p);else{lsel=null;drag.lpath=[p]}draw();lassoUI();return}
   if(marking&&mode==='pen'){const p=local(e);drag.stroke={c:pen.c,w:pen.w,p:[p.x/(baseW*zoom),p.y/(baseH*zoom),e.pressure||0.5]};return}
   if(marking&&mode==='erase'){drag.erased=[];eraseAt(local(e),drag);return}
   if(marking&&isGrid()&&!gen&&!suggest){const l=nearLine(drag.start);if(l){gdrag={line:l,moved:false,long:false,timer:setTimeout(()=>{if(gdrag&&!gdrag.moved){gdrag.long=true;gsel={line:l,long:true};draw();hint('놓으면 이름 수정·삭제 창이 열립니다')}},550)};gsel={line:l};draw()}}
@@ -631,6 +643,8 @@ viewer.addEventListener('pointermove',e=>{
     $('#stage').style.transform=`translate(${mx-(cx-pinch.px)*k}px,${my-(cy-pinch.py)*k}px) scale(${k})`;pinch.k=k;pinch.mx=mx;pinch.my=my;return}
   if(!drag||drag.id!==e.pointerId)return;
   if(drag.marking){drag.cur=local(e);
+    if(drag.lpath){const q=drag.cur,l=drag.lpath[drag.lpath.length-1];if(Math.hypot(q.x-l.x,q.y-l.y)>3){drag.lpath.push(q);draw()}return}
+    if(drag.lmove){moveSel(drag.cur);draw();return}
     if(drag.stroke){const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];const W=baseW*zoom,H=baseH*zoom;
       for(const ev of (evs.length?evs:[e])){const q=local(ev);drag.stroke.p.push(q.x/W,q.y/H,ev.pressure||0.5)}
       const lv=$('#live');if(lv){lv.setAttribute('d',strokePath(drag.stroke,W,H));lv.setAttribute('stroke',drag.stroke.c);lv.setAttribute('stroke-width',strokeW(drag.stroke,zoom*baseW/800))}return}
@@ -647,6 +661,8 @@ async function endPointer(e){
       pan.x=mx-(cx-pinch.px)*kk;pan.y=my-(cy-pinch.py)*kk;zoom=nz;pinch=null;drag=null;render(false)}return}
   if(!drag||drag.id!==e.pointerId)return;
   const d=drag;drag=null;
+  if(d.lpath){finishLasso(d.lpath);return}
+  if(d.lmove){endLMove(d);return}
   if(d.stroke){if(d.stroke.p.length>=6){const g=pg();(g.strokes=g.strokes||[]).push(d.stroke);pushUndo({page:pageNo,add:[d.stroke],del:[]})}draw();return}
   if(d.erased){if(d.erased.length)pushUndo({page:pageNo,add:[],del:d.erased});return}
   if(gdrag){clearTimeout(gdrag.timer);const G=gdrag;gdrag=null;gsel=null;
@@ -667,15 +683,64 @@ async function endPointer(e){
 window.addEventListener('pointerup',endPointer,true);window.addEventListener('pointercancel',endPointer,true);
 viewer.addEventListener('lostpointercapture',e=>{setTimeout(()=>{if(pts.has(e.pointerId)&&Date.now()-pts.get(e.pointerId).t>300)endPointer(e)},350)});
 function resetPointers(){pts.clear();drag=null;pinch=null;if(gdrag){clearTimeout(gdrag.timer);gdrag=null}gsel=null}
+['contextmenu','selectstart','dragstart'].forEach(ev=>viewer.addEventListener(ev,e=>e.preventDefault()));
 viewer.addEventListener('wheel',e=>{e.preventDefault();if(e.ctrlKey)zoomBy(e.deltaY<0?1.15:1/1.15,e);else{pan.x-=e.deltaX;pan.y-=e.deltaY;applyPan()}},{passive:false});
 function zoomBy(k,e){const r=viewer.getBoundingClientRect();const cx=e?e.clientX-r.left:r.width/2,cy=e?e.clientY-r.top:r.height/2;const nz=Math.max(0.5,Math.min(10,zoom*k)),kk=nz/zoom;pan.x=cx-(cx-pan.x)*kk;pan.y=cy-(cy-pan.y)*kk;zoom=nz;render(false)}
+
+/* ---------- 올가미 (펜 필기 / 그리드 선 선택·이동) ---------- */
+function lassoMode(){return mode==='pen'||mode==='erase'||isGrid()}
+function inPoly(x,y,poly){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x)c=!c}return c}
+function inkBox(list,W,H){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;list.forEach(st=>{for(let i=0;i<st.p.length;i+=3){const x=st.p[i]*W,y=st.p[i+1]*H;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}});
+  if(x0>x1)return null;const m=10;return {x:x0-m,y:y0-m,w:x1-x0+2*m,h:y1-y0+2*m}}
+function inSel(p){if(!lsel||!lsel.items.length)return false;const W=baseW*zoom,H=baseH*zoom;
+  if(lsel.target==='ink'){const b=inkBox(lsel.items,W,H);return p.x>=b.x&&p.x<=b.x+b.w&&p.y>=b.y&&p.y<=b.y+b.h}
+  const B=lsel.axis==='x'?W:H,v=lsel.axis==='x'?p.x:p.y;const ps=lsel.items.map(l=>l.pos*B);return v>=Math.min(...ps)-24&&v<=Math.max(...ps)+24}
+function finishLasso(path){const W=baseW*zoom,H=baseH*zoom,g=pg();
+  if(path.length<4){lsel=null;draw();hint();return}
+  if(mode==='pen'||mode==='erase'){const sel=(g.strokes||[]).filter(st=>{let n=0,k=0;for(let i=0;i<st.p.length;i+=3){n++;if(inPoly(st.p[i]*W,st.p[i+1]*H,path))k++}return n&&k/n>=0.5});
+    lsel=sel.length?{target:'ink',items:sel}:null}
+  else{const ax=mode==='gridX'?'x':'y';const arr=ax==='x'?g.gx:g.gy;
+    let y0=1e9,y1=-1e9,x0=1e9,x1=-1e9;path.forEach(q=>{x0=Math.min(x0,q.x);x1=Math.max(x1,q.x);y0=Math.min(y0,q.y);y1=Math.max(y1,q.y)});
+    const sel=arr.filter(l=>{if(ax==='x'){const x=l.pos*W;for(let y=y0;y<=y1;y+=3)if(inPoly(x,y,path))return true}else{const y=l.pos*H;for(let x=x0;x<=x1;x+=3)if(inPoly(x,y,path))return true}return false});
+    lsel=sel.length?{target:'grid',axis:ax,items:sel,from:sel.map(l=>l.pos)}:null}
+  draw();hint()}
+function startLMove(p){const g=pg();
+  if(lsel.target==='ink'){const orig=lsel.items,cl=orig.map(st=>({...st,p:st.p.slice()}));g.strokes=g.strokes.map(st=>{const i=orig.indexOf(st);return i<0?st:cl[i]});lsel.items=cl;drag.lmove={p0:p,orig,base:cl.map(st=>st.p.slice())}}
+  else drag.lmove={p0:p,base:lsel.items.map(l=>l.pos)}}
+function moveSel(p){const m=drag.lmove,W=baseW*zoom,H=baseH*zoom;const dx=(p.x-m.p0.x)/W,dy=(p.y-m.p0.y)/H;
+  if(lsel.target==='ink')lsel.items.forEach((st,i)=>{const b=m.base[i];for(let k=0;k<b.length;k+=3){st.p[k]=b[k]+dx;st.p[k+1]=b[k+1]+dy}});
+  else lsel.items.forEach((l,i)=>l.pos=m.base[i]+(lsel.axis==='x'?dx:dy))}
+async function endLMove(d){const m=d.lmove;const moved=Math.hypot(d.cur.x-m.p0.x,d.cur.y-m.p0.y)>2;
+  if(lsel.target==='ink'){if(moved)pushUndo({page:pageNo,add:lsel.items,del:m.orig});else{const g=pg();g.strokes=g.strokes.map(st=>{const i=lsel.items.indexOf(st);return i<0?st:m.orig[i]});lsel.items=m.orig}}
+  else if(moved)await save();
+  draw();hint()}
+async function nudge(k){if(!lsel||lsel.target!=='grid')return;const B=(lsel.axis==='x'?baseW:baseH)*zoom;lsel.items.forEach(l=>l.pos+=k/B);await save();draw()}
+function lassoHint(){if(!lsel)return '<b style="color:var(--acc)">올가미</b>: 펜슬로 고리를 그려 '+(isGrid()?`${mode==='gridX'?'X':'Y'} 그리드 선`:'필기')+'를 선택하세요. 손가락은 이동·확대.';
+  return `<b style="color:var(--acc)">${lsel.items.length}개 선택</b> — 선택한 곳 안을 펜슬로 끌면 ${lsel.target==='grid'?(lsel.axis==='x'?'좌우로':'위아래로'):''} 이동합니다. 바깥에 다시 그리면 새로 선택.`}
+function lassoUI(){const on=lassoOn&&lassoMode();['#pLasso','#gLasso'].forEach(q=>{const b=$(q);if(b)b.classList.toggle('on',on)});
+  const sw=$('#pSwap');if(sw)sw.textContent=mode==='erase'?'⇄ 펜':'⇄ 지우개';
+  const pl=$('#pLs'),gl=$('#gLs');if(pl)pl.innerHTML='';if(gl)gl.innerHTML='';
+  if(on&&!lsel&&isGrid()){gl.innerHTML=`<button class="btn" id="lsAll">${mode==='gridX'?'X':'Y'} 전체 선택</button>`;return}
+  if(!on||!lsel)return;
+  if(lsel.target==='ink')pl.innerHTML=`<b>${lsel.items.length}개</b><button class="btn warn" id="lsDel">삭제</button><button class="btn" id="lsOff">선택 해제</button>`;
+  else{const a=lsel.axis==='x'?['◀','▶']:['▲','▼'];gl.innerHTML=`<b>${lsel.items.length}개</b><button class="btn" data-ng="-1">${a[0]}</button><button class="btn" data-ng="1">${a[1]}</button><button class="btn" id="lsBack">원위치</button><button class="btn" id="lsOff">선택 해제</button>`}}
+function toggleLasso(){resetPointers();lassoOn=!lassoOn;lsel=null;draw();hint()}
+$('#pLasso').onclick=toggleLasso;$('#gLasso').onclick=toggleLasso;
+$('#pSwap').onclick=()=>{const t=mode==='erase'?'pen':'erase';const b=$(`[data-mode="${t}"]`);if(b)b.click()};
+document.addEventListener('click',async e=>{const t=e.target;if(!t.closest||!t.closest('.lsInfo'))return;
+  if(t.id==='lsOff'){lsel=null;draw();hint();return}
+  if(t.id==='lsAll'){const g=pg(),ax=mode==='gridX'?'x':'y',arr=ax==='x'?g.gx:g.gy;if(!arr.length)return;lsel={target:'grid',axis:ax,items:[...arr],from:arr.map(l=>l.pos)};draw();hint();return}
+  if(t.id==='lsDel'&&lsel&&lsel.target==='ink'){const g=pg(),del=lsel.items;g.strokes=g.strokes.filter(s=>!del.includes(s));pushUndo({page:pageNo,add:[],del});lsel=null;draw();hint();return}
+  if(t.id==='lsBack'&&lsel&&lsel.target==='grid'){lsel.items.forEach((l,i)=>l.pos=lsel.from[i]);await save();draw();hint();return}
+  if(t.dataset.ng)nudge(+t.dataset.ng)});
 
 /* ---------- 그리드 번호 핀 ---------- */
 function drawPins(){const el=$('#pins');if(!el)return;if(!pdf||UI.pin!=='edge'){el.innerHTML='';return}
   const g=pg(),vw=viewer.clientWidth,vh=viewer.clientHeight,W=baseW*zoom,H=baseH*zoom;let h='';
   const src=suggest||g;
-  (src.gx||[]).forEach(l=>{const x=pan.x+l.pos*W;if(x>-20&&x<vw+20)h+=`<span class="pin x" style="left:${x}px${suggest?';background:#13a3a3':''}">${l.label}</span>`});
-  (src.gy||[]).forEach(l=>{const y=pan.y+l.pos*H;if(y>-20&&y<vh+20)h+=`<span class="pin y" style="top:${y}px${suggest?';background:#13a3a3':''}">${l.label}</span>`});
+  const pc=l=>suggest?';background:#13a3a3':(lsel&&lsel.target==='grid'&&lsel.items.includes(l)?';background:#1f5fbf':'');
+  (src.gx||[]).forEach(l=>{const x=pan.x+l.pos*W;if(x>-20&&x<vw+20)h+=`<span class="pin x" style="left:${x}px${pc(l)}">${l.label}</span>`});
+  (src.gy||[]).forEach(l=>{const y=pan.y+l.pos*H;if(y>-20&&y<vh+20)h+=`<span class="pin y" style="top:${y}px${pc(l)}">${l.label}</span>`});
   el.innerHTML=h}
 
 /* ---------- 펜·지우개·실행취소 ---------- */
@@ -697,8 +762,8 @@ $('#penBar').addEventListener('click',e=>{const c=e.target.dataset.c,w=e.target.
 const LABEL_MODES=[['num','번호'],['both','번호+결함'],['defect','결함'],['off','끔']];
 function labelBtn(){const m=LABEL_MODES.find(x=>x[0]===UI.label)||LABEL_MODES[0];$('#bLabel').textContent='라벨: '+m[1]}
 $('#bLabel').onclick=()=>{const i=LABEL_MODES.findIndex(x=>x[0]===UI.label);UI.label=LABEL_MODES[(i+1)%LABEL_MODES.length][0];saveUI();labelBtn();draw()};
-$('#pUndo').onclick=()=>{const a=undoS.pop();if(a){redoS.push(a);applyAct(a,true)}};
-$('#pRedo').onclick=()=>{const a=redoS.pop();if(a){undoS.push(a);applyAct(a,false)}};
+$('#pUndo').onclick=()=>{lsel=null;lassoUI();const a=undoS.pop();if(a){redoS.push(a);applyAct(a,true)}};
+$('#pRedo').onclick=()=>{lsel=null;lassoUI();const a=redoS.pop();if(a){undoS.push(a);applyAct(a,false)}};
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();(e.shiftKey?$('#pRedo'):$('#pUndo')).click()}});
 try{Object.assign(pen,JSON.parse(localStorage.getItem('yajang-pen')||'{}'))}catch(e){}
 
@@ -973,13 +1038,15 @@ function hint(msg){
     gridY:`Y 그리드(가로선)를 ${pen} 찍으세요. 번호는 아래에서 위로 Y1, Y2… 선을 끌면 이동, 길게 누르면 수정·삭제.`,
     pen:`${pen} 자유롭게 필기하세요 (균열 형상·메모). 손가락은 이동·확대.`,
     erase:`지우고 싶은 필기 위를 ${pen} 문지르면 획 단위로 지워집니다.`}[mode];
+  if(lassoOn&&lassoMode())m=lassoHint();
   if(msg)m='<b style="color:var(--acc)">'+msg+'</b>';
+  lassoUI();
   $('#hint').innerHTML=(g.floor?'':'<b>⚠ 층을 먼저 지정하세요.</b> ')+((mode==='defect'&&P.kind==='정밀'&&!g.gx.length&&!g.gy.length)?'<b>⚠ 그리드가 없어 열번호가 비어 있습니다.</b> ':'')+m;
 }
 
 /* ---------- 모드/페이지/줌 ---------- */
-$$('[data-mode]').forEach(b=>b.onclick=()=>{resetPointers();mode=b.dataset.mode;gen=null;suggest=null;showSuggestButtons(false);$$('[data-mode]').forEach(x=>x.classList.toggle('on',x===b));draw();hint()});
-function goPage(n){if(!pdf||n<1||n>pdf.numPages)return;pageNo=n;gen=null;suggest=null;showSuggestButtons(false);render(true)}
+$$('[data-mode]').forEach(b=>b.onclick=()=>{resetPointers();lassoOn=false;lsel=null;mode=b.dataset.mode;gen=null;suggest=null;showSuggestButtons(false);$$('[data-mode]').forEach(x=>x.classList.toggle('on',x===b));draw();hint()});
+function goPage(n){if(!pdf||n<1||n>pdf.numPages)return;pageNo=n;lsel=null;gen=null;suggest=null;showSuggestButtons(false);render(true)}
 $('#bPrev').onclick=()=>goPage(pageNo-1);$('#bNext').onclick=()=>goPage(pageNo+1);
 $('#bZin').onclick=()=>zoomBy(1.4);$('#bZout').onclick=()=>zoomBy(1/1.4);
 window.addEventListener('resize',()=>render(false));

@@ -7,5 +7,5 @@ window.FK_VERSIONS = {
   tilt:  { v: 'v2', date: '2026.10.21', note: '측점 접기·완료(파랑)/확인 필요(빨강) 표시', author: '김도훈' },
   ndt:   { v: 'v8', date: '2026.10.21', note: '역계산에 등급 경계별 필요 R₀·Vd 참조 표시', author: '김도훈' },
   rebar: { v: 'v2', date: '2026.10.19', note: '작은보 배치·철근 기초·롤링마크', author: '김도훈' },
-  yajang:{ v: 'v0.5', date: '2026.12.08', note: '야장 PDF 용지 기준 크기(A4·2.5mm), 망도식 타원 번호+지시 화살표', author: '김도훈' }
+  yajang:{ v: 'v0.7.2', date: '2026.12.10', note: '보수됨 사진 → \'보수 전경\'으로 전경 폴더·전경 사진첩', author: '김도훈' }
 };
